@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:cross_file/cross_file.dart';
 
 void main() {
   runApp(const RifaApp());
@@ -89,7 +92,39 @@ class _RifaHomePageState extends State<RifaHomePage> {
           },
         ),
       )
+      ..addJavaScriptChannel(
+        'FlutterShare',
+        onMessageReceived: (JavaScriptMessage message) {
+          _compartirImagenBase64(message.message);
+        },
+      )
       ..loadRequest(Uri.parse(urlIndex));
+  }
+
+  Future<void> _compartirImagenBase64(String mensaje) async {
+    try {
+      String nombre = 'rifa-disponibles.png';
+      String mime = 'image/png';
+      String datos = mensaje;
+
+      // La página envía un JSON {name, mime, data}; si llega solo el
+      // base64 (versión anterior), se trata como PNG.
+      if (mensaje.startsWith('{')) {
+        final mapa = jsonDecode(mensaje) as Map<String, dynamic>;
+        nombre = (mapa['name'] as String?) ?? nombre;
+        mime = (mapa['mime'] as String?) ?? mime;
+        datos = mapa['data'] as String;
+      }
+
+      final bytes = base64Decode(datos);
+      final archivo = XFile.fromData(bytes, name: nombre, mimeType: mime);
+      await Share.shareXFiles(
+        [archivo],
+        text: 'ESCOGE AQUÍ TU NÚMERO\n$urlIndex',
+      );
+    } catch (e) {
+      // Si algo falla al compartir, no rompemos la app.
+    }
   }
 
   void _goTo(String url, int tabIndex) {
