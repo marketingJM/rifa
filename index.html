@@ -437,7 +437,7 @@
 
     <div id="numeros" class="numeros"></div>
 
-    <button type="button" id="shareIndexBtn" class="btn-compartir">Compartir números disponibles</button>
+    <button type="button" id="shareIndexBtn" class="btn-compartir">Compartir rifa</button>
     <div class="mensaje-compartir" id="shareIndexMsg"></div>
 
     <div style="text-align:center;margin-top:26px;">
@@ -922,8 +922,26 @@
     const shareIndexBtn = document.getElementById("shareIndexBtn");
     const shareIndexMsg = document.getElementById("shareIndexMsg");
 
-    if (navigator.canShare) {
-      shareIndexBtn.style.display = "block";
+    shareIndexBtn.style.display = "block";
+
+    const TEXTO_COMPARTIR = "ESCOGE AQUÍ TU NÚMERO\nhttps://marketingjm.github.io/rifa/";
+
+    function abrirWhatsappTexto() {
+      window.open("https://wa.me/?text=" + encodeURIComponent(TEXTO_COMPARTIR), "_blank");
+    }
+
+    async function enviarAFlutter(blob, nombre, mime) {
+      const data = await blobABase64(blob);
+      window.FlutterShare.postMessage(JSON.stringify({ name: nombre, mime: mime, data: data }));
+    }
+
+    function blobABase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
     }
 
     function construirExportHtml() {
@@ -955,6 +973,13 @@
       try {
         const canvas = await html2canvas(target.firstChild, { backgroundColor: null, scale: 2 });
         canvas.toBlob(async (blob) => {
+          if (window.FlutterShare) {
+            // Dentro de la app: se envía la imagen a Flutter, que abre el
+            // menú de compartir nativo del celular.
+            await enviarAFlutter(blob, "rifa-disponibles.png", "image/png");
+            shareIndexMsg.textContent = "";
+            return;
+          }
           const file = new File([blob], "rifa-disponibles.png", { type: "image/png" });
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             try {
@@ -969,12 +994,14 @@
               shareIndexMsg.textContent = "";
             }
           } else {
-            shareIndexMsg.textContent = "Tu navegador no admite compartir imágenes directamente.";
+            shareIndexMsg.textContent = "";
+            abrirWhatsappTexto();
           }
         }, "image/png");
       } catch (error) {
         console.error(error);
-        shareIndexMsg.textContent = "No se pudo generar la imagen.";
+        shareIndexMsg.textContent = "";
+        abrirWhatsappTexto();
       }
     });
 
@@ -985,4 +1012,4 @@
   </script>
 
 </body>
-</html>
+</html
